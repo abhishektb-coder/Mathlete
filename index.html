@@ -173,10 +173,8 @@ dialog input,dialog select{width:100%;padding:10px;border:1px solid var(--line);
 <script>
 const $ = s => document.querySelector(s);
 const log = $('#log'), chat = $('#chat'), input = $('#input'), sendBtn = $('#send'), dlg = $('#dlg');
-/* ---- Sharing config: fill ONE of these so friends are never asked for a key ----
-   PROXY_URL    (recommended) your Cloudflare Worker URL, e.g. 'https://mathlete.yourname.workers.dev'
-   EMBEDDED_KEY (quick, but anyone who opens this file can read and copy the key) */
-const CONFIG = { PROXY_URL: '', EMBEDDED_KEY: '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' };
+
+const CONFIG = { PROXY_URL: 'https://mathlete-proxy.abhishektv1729.workers.dev', EMBEDDED_KEY: '' };
 const MANAGED = !!(CONFIG.PROXY_URL || CONFIG.EMBEDDED_KEY);
 const HOST = CONFIG.PROXY_URL ? CONFIG.PROXY_URL.replace(/\/+$/,'') : 'https://api.groq.com/openai/v1';
 const getKey = () => CONFIG.PROXY_URL ? 'proxy' : (CONFIG.EMBEDDED_KEY || store.get('groq_key',''));
