@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mathlete – AI Math Tutor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;1,6..72,400&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/9.1.6/marked.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.0.8/purify.min.js"></script>
+<style>
+:root{
+  --paper:#f6f8fb; --grid:#dfe6f0; --panel:#ffffff; --ink:#14213d; --muted:#5d6b85;
+  --line:#d5dcea; --accent:#2b4de0; --accent-ink:#fff; --mark:#ffe36e; --user:#14213d; --user-ink:#f6f8fb;
+  --err:#b42318; --serif:'Newsreader',Georgia,serif; --sans:'DM Sans',system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){
+  :root{--paper:#0f1626; --grid:#18223a; --panel:#151e33; --ink:#e8edf8; --muted:#8c9ab8; --line:#27324d;
+    --accent:#7d93ff; --accent-ink:#0f1626; --mark:#5b4d10; --user:#2b4de0; --user-ink:#fff; --err:#ff8a80}
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font-family:var(--sans);color:var(--ink);background-color:var(--paper);
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:28px 28px;display:flex;flex-direction:column}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+header{display:flex;align-items:center;gap:12px;padding:12px 20px;background:var(--panel);border-bottom:1px solid var(--line)}
+.logo{font-family:var(--serif);font-size:22px;font-weight:600;letter-spacing:-.01em}
+.logo span{background:linear-gradient(transparent 60%,var(--mark) 60%);padding:0 2px}
+.sp{flex:1}
+.ghost{background:none;border:1px solid var(--line);border-radius:8px;padding:7px 12px;font-size:14px}
+.ghost:hover{background:var(--grid)}
+.modes{display:flex;gap:6px;padding:10px 20px;flex-wrap:wrap;align-items:center;background:var(--panel);border-bottom:1px solid var(--line)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.seg button{background:none;border:0;padding:6px 12px;font-size:13.5px;color:var(--muted)}
+.seg button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);font-weight:500}
+.modes label{font-size:13px;color:var(--muted);margin-left:6px}
+#chat{flex:1;overflow-y:auto;padding:24px 16px 8px;scroll-behavior:smooth}
+.wrap{max-width:760px;margin:0 auto}
+.empty{text-align:center;padding:40px 0 16px}
+.empty h1{font-family:var(--serif);font-weight:400;font-size:clamp(28px,5vw,40px);margin:0 0 8px;letter-spacing:-.02em}
+.empty p{color:var(--muted);margin:0 0 24px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.chip{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:9px 15px;font-size:14px}
+.chip:hover{border-color:var(--accent);transform:translateY(-1px)}
+.msg{display:flex;margin:14px 0}
+.msg.user{justify-content:flex-end}
+.bubble{max-width:88%;padding:12px 16px;border-radius:16px;line-height:1.6}
+.user .bubble{background:var(--user);color:var(--user-ink);border-bottom-right-radius:4px;font-size:15.5px;white-space:pre-wrap}
+.bot .bubble{background:var(--panel);border:1px solid var(--line);border-bottom-left-radius:4px;font-family:var(--serif);font-size:18px;line-height:1.65;position:relative;max-width:96%}
+.bot .bubble>:first-child{margin-top:0}.bot .bubble>:last-child{margin-bottom:0}
+.bubble p{margin:.6em 0}
+.bubble ol,.bubble ul{padding-left:1.4em}
+.bubble code{font-family:ui-monospace,monospace;font-size:.85em;background:var(--grid);padding:1px 5px;border-radius:4px}
+.bubble pre{background:var(--grid);padding:10px;border-radius:8px;overflow-x:auto}
+.bubble strong{background:linear-gradient(transparent 62%,var(--mark) 62%);font-weight:600}
+.bubble .katex-display{overflow-x:auto;overflow-y:hidden;padding:4px 0}
+.bubble.err{border-color:var(--err);color:var(--err);font-family:var(--sans);font-size:15px}
+.tools{display:flex;gap:6px;margin-top:8px}
+.tools button{font:12.5px var(--sans);background:none;border:1px solid var(--line);border-radius:6px;padding:3px 9px;color:var(--muted)}
+.tools button:hover{color:var(--ink);background:var(--grid)}
+.typing{display:inline-flex;gap:4px;padding:6px 2px}
+.typing i{width:7px;height:7px;border-radius:50%;background:var(--muted);animation:b 1s infinite}
+.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+@keyframes b{0%,80%,100%{opacity:.3;transform:translateY(0)}40%{opacity:1;transform:translateY(-4px)}}
+.composer{padding:10px 16px 16px;background:linear-gradient(transparent,var(--paper) 30%)}
+.box{max-width:760px;margin:0 auto;display:flex;gap:8px;align-items:flex-end;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:8px 8px 8px 14px;box-shadow:0 4px 18px rgba(20,33,61,.08)}
+.box:focus-within{border-color:var(--accent)}
+textarea{flex:1;border:0;outline:0;resize:none;background:none;font:16px/1.5 var(--sans);color:var(--ink);max-height:180px;padding:6px 0}
+.send{background:var(--accent);color:var(--accent-ink);border:0;border-radius:11px;width:42px;height:42px;font-size:18px;flex:none}
+.send:disabled{opacity:.4;cursor:not-allowed}
+.hint{text-align:center;font-size:12px;color:var(--muted);margin-top:8px}
+dialog{border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--ink);padding:24px;width:min(440px,92vw)}
+dialog::backdrop{background:rgba(10,15,30,.5)}
+dialog h2{font-family:var(--serif);margin:0 0 4px;font-weight:600}
+dialog p{margin:0 0 14px;color:var(--muted);font-size:14px}
+dialog label{display:block;font-size:13px;font-weight:500;margin:12px 0 4px}
+dialog input,dialog select{width:100%;padding:10px;border:1px solid var(--line);border-radius:9px;background:var(--paper);color:var(--ink);font:15px var(--sans)}
+.row{display:flex;gap:8px;justify-content:flex-end;margin-top:18px}
+.primary{background:var(--accent);color:var(--accent-ink);border:0;border-radius:9px;padding:9px 16px;font-weight:500}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+@media (max-width:560px){.bubble{max-width:96%}.modes label{display:none}}
+/* ---- graphs ---- */
+.gwrap{margin:12px 0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--panel);font-family:var(--sans);font-size:13.5px;line-height:1.4;color:var(--ink)}
+.gcanvas{display:block;width:100%;aspect-ratio:3/2;cursor:grab;touch-action:none;outline-offset:-2px}
+.gwrap.compact .gcanvas{touch-action:pan-y}
+.gcanvas.drag{cursor:grabbing}
+.gbar{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between;padding:7px 10px;border-top:1px solid var(--line);background:var(--paper)}
+.gleg{display:flex;flex-wrap:wrap;gap:4px 14px;min-width:0;flex:1 1 180px;font-family:ui-monospace,monospace;font-size:12.5px}
+.gleg span{display:inline-flex;align-items:center;gap:6px;overflow-wrap:anywhere}
+.gleg i,.frow i{width:11px;height:11px;border-radius:50%;flex:none;display:inline-block}
+.gleg .bad{color:var(--err);font-family:var(--sans)}
+.gbtns{display:flex;gap:5px}
+.gbtns button{font:12.5px var(--sans);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:3px 9px;color:var(--muted);min-width:30px}
+.gbtns button:hover{color:var(--ink);background:var(--grid)}
+.gbtn{background:none;border:1px solid var(--line);border-radius:11px;width:42px;height:42px;flex:none;color:var(--muted);display:grid;place-items:center;padding:0}
+.gbtn:hover{color:var(--accent);border-color:var(--accent)}
+.gdlg{width:min(760px,96vw);max-height:94vh;overflow:auto;padding:18px 20px}
+.gdlg .gcanvas{aspect-ratio:auto;height:min(52vh,430px)}
+.frow{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.frow input{flex:1;width:auto;min-width:0;font-family:ui-monospace,monospace}
+.frow button{padding:6px 10px}
+#gadd{margin:2px 0 12px}
+#gadd:disabled{opacity:.4;cursor:not-allowed}
+.gdlg .ghint{margin:8px 0 0;font-size:12.5px}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">Math<span>lete</span></div>
+  <div class="sp"></div>
+  <button class="ghost" id="newBtn">New chat</button>
+  <button class="ghost" id="setBtn" aria-label="Open settings">Settings</button>
+</header>
+
+<div class="modes">
+  <label>Style</label>
+  <div class="seg" id="styleSeg">
+    <button data-v="guide" aria-pressed="true">Guide me</button>
+    <button data-v="solve" aria-pressed="false">Full solution</button>
+  </div>
+  <label>Level</label>
+  <div class="seg" id="levelSeg">
+    <button data-v="school" aria-pressed="true">School</button>
+    <button data-v="high school" aria-pressed="false">High school</button>
+    <button data-v="college" aria-pressed="false">College</button>
+  </div>
+</div>
+
+<main id="chat"><div class="wrap" id="log"></div></main>
+
+<div class="composer">
+  <div class="box">
+    <textarea id="input" rows="1" placeholder="Ask a math question, e.g. Solve 2x + 5 = 17" aria-label="Your question"></textarea>
+    <button class="gbtn" id="graphBtn" type="button" aria-label="Open graphing calculator" title="Graph a function">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M6 17c3 0 3-10 6-10s3 10 6 10"/></svg>
+    </button>
+    <button class="send" id="send" aria-label="Send">➤</button>
+  </div>
+  <div class="hint">Enter to send · Shift+Enter for a new line</div>
+</div>
+
+<dialog id="dlg">
+  <h2>Settings</h2>
+  <p>Your Groq API key stays in this browser only. Get one free at console.groq.com.</p>
+  <label for="key">Groq API key</label>
+  <input id="key" type="password" placeholder="gsk_..." autocomplete="off">
+  <label for="model">Model</label>
+  <select id="model"><option value="">Save your key to load models</option></select>
+  <p id="mstatus" style="margin:6px 0 0;font-size:13px"></p>
+  <div class="row">
+    <button class="ghost" id="cancel">Cancel</button>
+    <button class="primary" id="save">Save</button>
+  </div>
+</dialog>
+
+<dialog id="gdlg" class="gdlg">
+  <h2>Graph</h2>
+  <p>Type functions of x. Use ^ for powers, and sqrt(x), sin(x), cos(x), ln(x), abs(x), pi.</p>
+  <div id="grows"></div>
+  <button class="ghost" id="gadd" type="button">+ Add function</button>
+  <div id="gmount"></div>
+  <p class="ghint">Drag to pan · scroll or pinch to zoom · hover to read values</p>
+  <div class="row">
+    <button class="ghost" id="gask" type="button">Ask Mathlete about this</button>
+    <button class="primary" id="gclose" type="button">Done</button>
+  </div>
+</dialog>
+
+<script>
+const $ = s => document.querySelector(s);
+const log = $('#log'), chat = $('#chat'), input = $('#input'), sendBtn = $('#send'), dlg = $('#dlg');
+/* ---- Sharing config: fill ONE of these so friends are never asked for a key ----
+   PROXY_URL    (recommended) your Cloudflare Worker URL, e.g. 'https://mathlete.yourname.workers.dev'
+   EMBEDDED_KEY (quick, but anyone who opens this file can read and copy the key) */
+const CONFIG = { PROXY_URL: '', EMBEDDED_KEY: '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' };
+const MANAGED = !!(CONFIG.PROXY_URL || CONFIG.EMBEDDED_KEY);
+const HOST = CONFIG.PROXY_URL ? CONFIG.PROXY_URL.replace(/\/+$/,'') : 'https://api.groq.com/openai/v1';
+const getKey = () => CONFIG.PROXY_URL ? 'proxy' : (CONFIG.EMBEDDED_KEY || store.get('groq_key',''));
+const store = {
+  get(k, d){ try { return localStorage.getItem(k) ?? d; } catch { return d; } },
+  set(k, v){ try { localStorage.setItem(k, v); } catch {} }
+};
+let state = { style:'guide', level:'school', history:[], busy:false, ctrl:null };
+
+const SUGGEST = ['Solve 3x² − 12x + 9 = 0','Explain the chain rule with an example','Why is a negative times a negative positive?','Find the area under y = x² from 0 to 3','Graph y = x² − 4 and y = 2x'];
+
+function systemPrompt(){ return systemPromptBase() + GRAPH_RULES; }
+function systemPromptBase(){
+  const base = `You are Mathlete, a warm, patient math tutor for ${state.level} students. Write all math in LaTeX: inline with $...$ and display with $$...$$. Use short paragraphs and numbered steps. Bold the key idea or final answer. Check arithmetic carefully. If a question isn't about math or related study skills, kindly steer back to math.`;
+  return state.style === 'guide'
+    ? base + ` Teach Socratically: do NOT give the final answer at first. Name the concept, show the first step or ask one guiding question, and let the student try. Give a hint if they are stuck, and confirm or gently correct their attempts. Reveal the full solution only if they ask for it.`
+    : base + ` Give a complete step-by-step solution with a short explanation of why each step works, then state the final answer clearly and offer one similar practice problem.`;
+}
+
+/* ---------- rendering ---------- */
+function renderMath(tex, display){
+  try { return katex.renderToString(tex, {displayMode:display, throwOnError:false}); }
+  catch { return tex; }
+}
+function render(md){
+  md = md.replace(/<think>[\s\S]*?(<\/think>|$)/g, '');
+  const graphs = [];
+  md = md.replace(/```graph[ \t]*\r?\n([\s\S]*?)```/g, (_, raw) => { graphs.push(raw); return `\n\nxxGRAPH${graphs.length-1}xx\n\n`; });
+  const math = [];
+  const stash = (tex, d) => { math.push(renderMath(tex, d)); return `xxMATH${math.length-1}xx`; };
+  let s = md
+    .replace(/\$\$([\s\S]+?)\$\$/g, (_, t) => stash(t, true))
+    .replace(/\\\[([\s\S]+?)\\\]/g, (_, t) => stash(t, true))
+    .replace(/\\\(([\s\S]+?)\\\)/g, (_, t) => stash(t, false))
+    .replace(/\$(?!\s)([^$\n]+?)(?<!\s)\$/g, (_, t) => stash(t, false));
+  let html = marked.parse(s, {breaks:true});
+  html = DOMPurify.sanitize(html);
+  html = html.replace(/(?:<p>)?xxGRAPH(\d+)xx(?:<\/p>)?/g, (_, i) => `<div class="graph-slot" data-i="${i}" data-src="${encodeURIComponent(graphs[+i] || '')}"></div>`);
+  return html.replace(/xxMATH(\d+)xx/g, (_, i) => math[+i]);
+}
+function scroll(){ chat.scrollTop = chat.scrollHeight; }
+function el(cls, inner){ const d = document.createElement('div'); d.className = cls; if(inner) d.innerHTML = inner; return d; }
+
+function showEmpty(){
+  const e = el('empty');
+  e.innerHTML = `<h1>What are we working on?</h1><p>Ask anything, from fractions to calculus.</p>`;
+  const c = el('chips');
+  SUGGEST.forEach(q => { const b = document.createElement('button'); b.className='chip'; b.textContent=q; b.onclick=()=>ask(q); c.appendChild(b); });
+  e.appendChild(c); log.appendChild(e);
+}
+function addUser(text){
+  const m = el('msg user'); const b = el('bubble'); b.textContent = text; m.appendChild(b); log.appendChild(m); scroll();
+}
+function addBot(){
+  const m = el('msg bot'); const b = el('bubble', '<span class="typing"><i></i><i></i><i></i></span>');
+  m.appendChild(b); log.appendChild(m); scroll(); return b;
+}
+function addTools(b, text){
+  const t = el('tools');
+  const copy = document.createElement('button'); copy.textContent = 'Copy';
+  copy.onclick = async () => { try { await navigator.clipboard.writeText(text); copy.textContent='Copied'; setTimeout(()=>copy.textContent='Copy',1400);} catch{} };
+  const more = document.createElement('button'); more.textContent = 'Explain differently';
+  more.onclick = () => ask('Can you explain that a different way, with a simpler example?');
+  const prac = document.createElement('button'); prac.textContent = 'Practice problem';
+  prac.onclick = () => ask('Give me a similar practice problem to try.');
+  t.append(copy, more, prac); b.appendChild(t);
+}
+
+/* ---------- graphing: expression parser ---------- */
+const FN = {sin:Math.sin,cos:Math.cos,tan:Math.tan,sec:x=>1/Math.cos(x),csc:x=>1/Math.sin(x),cot:x=>1/Math.tan(x),
+  asin:Math.asin,acos:Math.acos,atan:Math.atan,arcsin:Math.asin,arccos:Math.acos,arctan:Math.atan,
+  sinh:Math.sinh,cosh:Math.cosh,tanh:Math.tanh,sqrt:Math.sqrt,cbrt:Math.cbrt,abs:Math.abs,
+  ln:Math.log,log:Math.log10,log10:Math.log10,log2:Math.log2,exp:Math.exp,floor:Math.floor,ceil:Math.ceil,sign:Math.sign};
+const NAMES = [...Object.keys(FN),'pi','x','e'].sort((a,b)=>b.length-a.length);
+
+const GRAPH_RULES = ' You can draw graphs inline. When the student asks to graph, plot or sketch something, or a picture of a function would really help, add a fenced code block whose language is graph, with one function of x per line in plain ASCII (use *, /, ^, sqrt(x), abs(x), sin(x), cos(x), ln(x), exp(x), pi), like this:\n```graph\ny = x^2 - 4\ny = 2*x\nxrange: -5, 5\n```\nThe optional lines xrange: a, b and yrange: a, b set the window. Only functions y = f(x) can be drawn, at most 4 per graph, so for circles or vertical lines use pieces such as y = sqrt(9 - x^2) and y = -sqrt(9 - x^2), or explain in words. Never say you cannot draw a graph, and keep the text around a graph short.';
+
+function normExpr(s){
+  return String(s).trim()
+    .replace(/^\s*(?:y|f\(x\)|g\(x\)|h\(x\))\s*=\s*/i,'')
+    .replace(/[−–—]/g,'-').replace(/[×·⋅]/g,'*').replace(/÷/g,'/').replace(/π/g,'pi')
+    .replace(/²/g,'^2').replace(/³/g,'^3').replace(/\*\*/g,'^')
+    .replace(/\$/g,'').replace(/\\cdot|\\times/g,'*').replace(/\\left|\\right/g,'')
+    .replace(/\\frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g,'(($1)/($2))')
+    .replace(/\\([a-z]+)/gi,'$1')
+    .replace(/[{\[]/g,'(').replace(/[}\]]/g,')')
+    .replace(/[.,;]+$/,'');
+}
+function tokenize(s){
+  const out = []; let i = 0;
+  while(i < s.length){
+    const c = s[i];
+    if(/\s/.test(c)){ i++; continue; }
+    const m = /^(\d+\.?\d*|\.\d+)/.exec(s.slice(i));
+    if(m){ out.push({t:'num', v:parseFloat(m[1])}); i += m[1].length; continue; }
+    if(/[a-z]/i.test(c)){
+      const w = /^[a-z]+/i.exec(s.slice(i))[0].toLowerCase();
+      let j = 0;
+      while(j < w.length){
+        const nm = NAMES.find(n => w.startsWith(n, j));
+        if(!nm) throw new Error(`I don't know "${w.slice(j)}". Use x as the variable.`);
+        out.push(nm==='x' ? {t:'var'} : nm==='pi' ? {t:'num',v:Math.PI} : nm==='e' ? {t:'num',v:Math.E} : {t:'fn',v:nm});
+        j += nm.length;
+      }
+      i += w.length; continue;
+    }
+    if('+-*/^'.includes(c)){ out.push({t:'op', v:c}); i++; continue; }
+    if(c==='('){ out.push({t:'lp'}); i++; continue; }
+    if(c===')'){ out.push({t:'rp'}); i++; continue; }
+    if(c==='=') throw new Error('Write just the right-hand side, like x^2 - 4.');
+    throw new Error(`I can't read "${c}".`);
+  }
+  return out;
+}
+function rpow(a, b){
+  if(a >= 0 || Number.isInteger(b)) return Math.pow(a, b);
+  for(let q = 3; q <= 15; q += 2){
+    const pq = b*q;
+    if(Math.abs(pq - Math.round(pq)) < 1e-9){ const r = Math.pow(-a, b); return Math.round(pq) % 2 ? -r : r; }
+  }
+  return NaN;
+}
+function compileExpr(src){
+  const s = normExpr(src);
+  if(!s.trim()) throw new Error('Nothing to plot.');
+  const toks = tokenize(s); let p = 0;
+  const peek = () => toks[p], next = () => toks[p++];
+  const isOp = o => peek() && peek().t === 'op' && peek().v === o;
+  const needRp = () => { if(!peek() || peek().t !== 'rp') throw new Error('A ")" is missing.'); next(); };
+  function expr(){
+    let a = term();
+    while(isOp('+') || isOp('-')){
+      const o = next().v, b = term(), l = a;
+      a = o === '+' ? x => l(x) + b(x) : x => l(x) - b(x);
+    }
+    return a;
+  }
+  function term(){
+    let a = unary();
+    for(;;){
+      let o;
+      if(isOp('*') || isOp('/')) o = next().v;
+      else if(peek() && ['num','var','fn','lp'].includes(peek().t)) o = '*';
+      else break;
+      const b = unary(), l = a;
+      a = o === '*' ? x => l(x) * b(x) : x => l(x) / b(x);
+    }
+    return a;
+  }
+  function unary(){
+    if(isOp('-')){ next(); const a = unary(); return x => -a(x); }
+    if(isOp('+')){ next(); return unary(); }
+    return power();
+  }
+  function power(){
+    const a = primary();
+    if(isOp('^')){ next(); const b = unary(); return x => rpow(a(x), b(x)); }
+    return a;
+  }
+  function primary(){
+    const t = next();
+    if(!t) throw new Error('The expression ends too early.');
+    if(t.t === 'num'){ const v = t.v; return () => v; }
+    if(t.t === 'var') return x => x;
+    if(t.t === 'fn'){
+      if(!peek() || peek().t !== 'lp') throw new Error(`Put the input of ${t.v} in parentheses, like ${t.v}(x).`);
+      next(); const a = expr(); needRp(); const f = FN[t.v];
+      return x => f(a(x));
+    }
+    if(t.t === 'lp'){ const a = expr(); needRp(); return a; }
+    throw new Error(t.t === 'rp' ? 'There is an extra ")".' : `Unexpected "${t.v ?? ''}".`);
+  }
+  const f = expr();
+  if(p < toks.length) throw new Error(toks[p].t === 'rp' ? 'There is an extra ")".' : 'Something is off near the end.');
+  return f;
+}
+const shortExpr = s => String(s).trim().replace(/^\s*(?:y|f\(x\))\s*=\s*/i, '');
+
+function parseGraphBlock(raw){
+  const fns = []; let xr = null, yr = null;
+  raw.replace(/−/g,'-').split('\n').forEach(l => {
+    l = l.trim().replace(/^[-*]\s+/, '').replace(/^\d+[.)]\s+/, '');
+    if(!l) return;
+    const m = /^([xy])\s*(?:range|lim)\s*[:=]\s*[\[(]?\s*(-?\d*\.?\d+)\s*(?:,|to|\.\.)\s*(-?\d*\.?\d+)\s*[\])]?$/i.exec(l);
+    if(m){
+      const a = parseFloat(m[2]), b = parseFloat(m[3]);
+      if(a < b){ if(m[1].toLowerCase() === 'x') xr = [a,b]; else yr = [a,b]; }
+      return;
+    }
+    if(fns.length < 6) fns.push(l);
+  });
+  return {fns, xr, yr};
+}
+
+/* ---------- graphing: canvas ---------- */
+const palette = () => matchMedia('(prefers-color-scheme: dark)').matches
+  ? ['#7d93ff','#ff8a5b','#4cd39b','#d08cff','#f2c94c','#5ccfee']
+  : ['#2b4de0','#d9480f','#12805c','#8e24aa','#b7791f','#0b7a9e'];
+const niceStep = raw => { const p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw/p; return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * p; };
+const fmtNum = (n, d = 8) => {
+  if(Math.abs(n) < 1e-12) return '0';
+  const a = Math.abs(n);
+  return (a >= 1e6 || a < 1e-4) ? n.toExponential(2).replace('e+','e') : String(+n.toPrecision(d));
+};
+matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => window.dispatchEvent(new Event('mt-theme')));
+
+function makeGraph(cfg = {}, opt = {}){
+  const compact = !!opt.compact;
+  const wrap = el('gwrap' + (compact ? ' compact' : ''));
+  const canvas = document.createElement('canvas');
+  canvas.className = 'gcanvas'; canvas.tabIndex = 0; canvas.setAttribute('role','img');
+  const bar = el('gbar'), leg = el('gleg'), btns = el('gbtns');
+  const ctx = canvas.getContext('2d');
+  let fns = [], home = {xr:[-10,10], yr:null}, v = {x0:-10,x1:10,y0:-7,y1:7}, touched = false, hoverPx = null;
+
+  const mk = (txt, label, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = txt; b.title = label; b.setAttribute('aria-label', label); b.onclick = fn; return b; };
+  const active = () => fns.filter(f => f.f);
+
+  function fitY(){
+    const ys = [], N = 400;
+    for(const fn of fns){
+      if(!fn.f) continue;
+      for(let i = 0; i <= N; i++){
+        let y; try { y = fn.f(v.x0 + (v.x1 - v.x0)*i/N); } catch { y = NaN; }
+        if(Number.isFinite(y) && Math.abs(y) < 1e9) ys.push(y);
+      }
+    }
+    const ratio = canvas.clientWidth ? canvas.clientHeight/canvas.clientWidth : 2/3;
+    const ideal = (v.x1 - v.x0)*ratio;
+    if(!ys.length){ v.y0 = -ideal/2; v.y1 = ideal/2; return; }
+    ys.sort((a,b) => a-b);
+    let lo = ys[Math.floor(ys.length*0.02)], hi = ys[Math.ceil(ys.length*0.98) - 1];
+    if(hi - lo < 1e-9){ lo -= 1; hi += 1; }
+    const span = hi - lo;
+    if(span > ideal || span < ideal/4){
+      lo -= span*0.1; hi += span*0.1;
+      const s2 = hi - lo;
+      if(lo > 0 && lo < 2*s2) lo = -s2*0.08;
+      if(hi < 0 && -hi < 2*s2) hi = s2*0.08;
+    } else { const c = (lo + hi)/2; lo = c - ideal/2; hi = c + ideal/2; }
+    v.y0 = lo; v.y1 = hi;
+  }
+  function applyHome(){
+    v.x0 = home.xr[0]; v.x1 = home.xr[1];
+    if(home.yr){ v.y0 = home.yr[0]; v.y1 = home.yr[1]; } else fitY();
+    draw();
+  }
+  function reset(){ touched = false; applyHome(); }
+
+  function buildLegend(){
+    leg.innerHTML = ''; const pal = palette();
+    fns.forEach((fn, i) => {
+      if(fn.skip) return;
+      const s = document.createElement('span');
+      if(fn.err){ s.className = 'bad'; s.textContent = `⚠ ${shortExpr(fn.src)}: ${fn.err}`; }
+      else { const d = document.createElement('i'); d.style.background = pal[i % pal.length]; s.append(d, 'y = ' + shortExpr(fn.src)); }
+      leg.appendChild(s);
+    });
+  }
+  function setFns(list, r = {}){
+    fns = list.map(src => {
+      src = String(src).trim();
+      if(!src) return {src, skip:true};
+      try { return {src, f: compileExpr(src)}; } catch(e){ return {src, err: e.message}; }
+    });
+    if(r.xr || r.yr){ home = {xr: r.xr || [-10,10], yr: r.yr || null}; touched = false; applyHome(); }
+    else if(!touched) applyHome();
+    buildLegend();
+    const names = active().map(f => 'y = ' + shortExpr(f.src));
+    canvas.setAttribute('aria-label', names.length ? 'Graph of ' + names.join(' and ') : 'Empty graph');
+    draw();
+  }
+
+  function draw(){
+    const W = canvas.clientWidth, H = canvas.clientHeight;
+    if(!W || !H) return;
+    const dpr = window.devicePixelRatio || 1;
+    if(canvas.width !== Math.round(W*dpr) || canvas.height !== Math.round(H*dpr)){ canvas.width = Math.round(W*dpr); canvas.height = Math.round(H*dpr); }
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    const cs = getComputedStyle(document.documentElement), col = n => cs.getPropertyValue(n).trim();
+    ctx.fillStyle = col('--panel'); ctx.fillRect(0,0,W,H);
+    const xs = v.x1 - v.x0, ys = v.y1 - v.y0;
+    const sx = x => (x - v.x0)/xs*W, sy = y => H - (y - v.y0)/ys*H;
+    const stepX = niceStep(xs/Math.max(2, W/90)), stepY = niceStep(ys/Math.max(2, H/60));
+    const kx0 = Math.ceil(v.x0/stepX), kx1 = Math.floor(v.x1/stepX), ky0 = Math.ceil(v.y0/stepY), ky1 = Math.floor(v.y1/stepY);
+
+    ctx.lineWidth = 1; ctx.strokeStyle = col('--line'); ctx.beginPath();
+    for(let k = kx0; k <= kx1; k++){ const X = Math.round(sx(k*stepX)) + .5; ctx.moveTo(X,0); ctx.lineTo(X,H); }
+    for(let k = ky0; k <= ky1; k++){ const Y = Math.round(sy(k*stepY)) + .5; ctx.moveTo(0,Y); ctx.lineTo(W,Y); }
+    ctx.stroke();
+
+    const ax = Math.min(Math.max(sx(0),0),W), ay = Math.min(Math.max(sy(0),0),H);
+    ctx.strokeStyle = col('--muted'); ctx.lineWidth = 1.5; ctx.beginPath();
+    if(sx(0) >= 0 && sx(0) <= W){ ctx.moveTo(sx(0),0); ctx.lineTo(sx(0),H); }
+    if(sy(0) >= 0 && sy(0) <= H){ ctx.moveTo(0,sy(0)); ctx.lineTo(W,sy(0)); }
+    ctx.stroke();
+
+    ctx.fillStyle = col('--muted'); ctx.font = '12px "DM Sans", system-ui, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    const ly = ay < H - 22 ? ay + 5 : ay - 17;
+    for(let k = kx0; k <= kx1; k++){ if(k) ctx.fillText(fmtNum(k*stepX), sx(k*stepX), ly); }
+    const right = ax > W - 44;
+    ctx.textAlign = right ? 'right' : 'left'; ctx.textBaseline = 'middle';
+    for(let k = ky0; k <= ky1; k++){ if(k) ctx.fillText(fmtNum(k*stepY), right ? ax - 6 : ax + 6, sy(k*stepY)); }
+    if(sx(0) >= 0 && sx(0) <= W && sy(0) >= 0 && sy(0) <= H){ ctx.textAlign = 'right'; ctx.textBaseline = 'top'; ctx.fillText('0', sx(0) - 5, sy(0) + 4); }
+
+    const pal = palette();
+    ctx.save(); ctx.beginPath(); ctx.rect(0,0,W,H); ctx.clip();
+    ctx.lineWidth = 2.4; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    fns.forEach((fn, i) => {
+      if(!fn.f) return;
+      ctx.strokeStyle = pal[i % pal.length]; ctx.beginPath();
+      let pen = false, pY = 0, pv = 0;
+      for(let px = 0; px <= W; px++){
+        let y; try { y = fn.f(v.x0 + px/W*xs); } catch { y = NaN; }
+        if(!Number.isFinite(y)){ pen = false; continue; }
+        const Y = Math.max(-1e5, Math.min(H + 1e5, sy(y)));
+        if(pen && ((pv < 0) !== (y < 0)) && Math.abs(Y - pY) > H) pen = false;
+        if(pen) ctx.lineTo(px, Y); else ctx.moveTo(px, Y);
+        pen = true; pY = Y; pv = y;
+      }
+      ctx.stroke();
+    });
+    ctx.restore();
+
+    if(hoverPx !== null){
+      const hx = v.x0 + hoverPx/W*xs, lines = ['x = ' + fmtNum(hx, 4)], n = active().length; let k = 0;
+      ctx.strokeStyle = col('--muted'); ctx.lineWidth = 1; ctx.setLineDash([4,4]);
+      ctx.beginPath(); ctx.moveTo(hoverPx,0); ctx.lineTo(hoverPx,H); ctx.stroke(); ctx.setLineDash([]);
+      fns.forEach((fn, i) => {
+        if(!fn.f) return; k++;
+        let y; try { y = fn.f(hx); } catch { y = NaN; }
+        const lab = n > 1 ? 'y' + k : 'y';
+        if(!Number.isFinite(y)){ lines.push(lab + ' = undefined'); return; }
+        lines.push(lab + ' = ' + fmtNum(y, 4));
+        const Y = sy(y);
+        if(Y >= 0 && Y <= H){ ctx.fillStyle = pal[i % pal.length]; ctx.beginPath(); ctx.arc(hoverPx, Y, 4.5, 0, 7); ctx.fill(); ctx.strokeStyle = col('--panel'); ctx.lineWidth = 1.5; ctx.stroke(); }
+      });
+      ctx.font = '12.5px "DM Sans", system-ui, sans-serif';
+      const bw = Math.max(...lines.map(t => ctx.measureText(t).width)) + 16, bh = lines.length*17 + 8;
+      const bx = hoverPx > W/2 ? 8 : W - bw - 8;
+      ctx.globalAlpha = .93; ctx.fillStyle = col('--panel'); ctx.fillRect(bx, 8, bw, bh); ctx.globalAlpha = 1;
+      ctx.strokeStyle = col('--line'); ctx.lineWidth = 1; ctx.strokeRect(bx + .5, 8.5, bw - 1, bh - 1);
+      ctx.fillStyle = col('--ink'); ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+      lines.forEach((t, i) => ctx.fillText(t, bx + 8, 12 + i*17));
+    }
+  }
+
+  /* interaction */
+  function zoom(f, cx = .5, cy = .5){
+    const xs = v.x1 - v.x0, ys = v.y1 - v.y0;
+    const nx = Math.min(1e6, Math.max(1e-6, xs/f)), ny = Math.min(1e6, Math.max(1e-6, ys/f));
+    const px = v.x0 + xs*cx, py = v.y1 - ys*cy;
+    v.x0 = px - nx*cx; v.x1 = v.x0 + nx; v.y1 = py + ny*cy; v.y0 = v.y1 - ny;
+    touched = true; draw();
+  }
+  function pan(dx, dy){
+    const W = canvas.clientWidth, H = canvas.clientHeight, xs = v.x1 - v.x0, ys = v.y1 - v.y0;
+    v.x0 -= dx/W*xs; v.x1 -= dx/W*xs; v.y0 += dy/H*ys; v.y1 += dy/H*ys;
+    touched = true; draw();
+  }
+  const ptrs = new Map(); let lastDist = 0;
+  const pinch = () => { if(ptrs.size !== 2) return 0; const [a,b] = [...ptrs.values()]; return Math.hypot(a.x-b.x, a.y-b.y); };
+  canvas.addEventListener('pointerdown', e => {
+    try { canvas.setPointerCapture(e.pointerId); } catch {}
+    ptrs.set(e.pointerId, {x:e.clientX, y:e.clientY}); lastDist = pinch();
+    hoverPx = null; canvas.classList.add('drag'); draw();
+  });
+  canvas.addEventListener('pointermove', e => {
+    const p = ptrs.get(e.pointerId), r = canvas.getBoundingClientRect();
+    if(!p){
+      if(e.pointerType === 'touch') return;
+      hoverPx = e.clientX - r.left; draw(); return;
+    }
+    const dx = e.clientX - p.x, dy = e.clientY - p.y;
+    p.x = e.clientX; p.y = e.clientY;
+    if(ptrs.size === 1) pan(dx, dy);
+    else if(ptrs.size === 2){
+      const d = pinch(), [a,b] = [...ptrs.values()];
+      if(lastDist > 0) zoom(d/lastDist, ((a.x+b.x)/2 - r.left)/r.width, ((a.y+b.y)/2 - r.top)/r.height);
+      lastDist = d;
+    }
+  });
+  const up = e => { ptrs.delete(e.pointerId); lastDist = pinch(); if(!ptrs.size) canvas.classList.remove('drag'); };
+  canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+  canvas.addEventListener('pointerleave', e => { if(!ptrs.size){ hoverPx = null; draw(); } });
+  canvas.addEventListener('wheel', e => {
+    if(compact && !(e.ctrlKey || e.metaKey)) return;
+    e.preventDefault();
+    const r = canvas.getBoundingClientRect();
+    zoom(Math.exp(-e.deltaY*0.0015), (e.clientX - r.left)/r.width, (e.clientY - r.top)/r.height);
+  }, {passive:false});
+  canvas.addEventListener('keydown', e => {
+    const xs = v.x1 - v.x0, ys = v.y1 - v.y0, k = e.key;
+    if(k === '+' || k === '='){ e.preventDefault(); zoom(1.25); return; }
+    if(k === '-'){ e.preventDefault(); zoom(0.8); return; }
+    if(k === '0'){ e.preventDefault(); reset(); return; }
+    const d = {ArrowLeft:[-xs*.1,0], ArrowRight:[xs*.1,0], ArrowUp:[0,ys*.1], ArrowDown:[0,-ys*.1]}[k];
+    if(!d) return;
+    e.preventDefault(); v.x0 += d[0]; v.x1 += d[0]; v.y0 += d[1]; v.y1 += d[1]; touched = true; draw();
+  });
+  new ResizeObserver(() => draw()).observe(canvas);
+  window.addEventListener('mt-theme', () => { buildLegend(); draw(); });
+
+  btns.append(mk('−','Zoom out',() => zoom(0.8)), mk('+','Zoom in',() => zoom(1.25)), mk('Reset','Reset view',reset));
+  if(compact) btns.append(mk('Open ↗','Open larger',
+    () => openGraph({fns: fns.filter(f => !f.skip).map(f => f.src), xr: home.xr, yr: home.yr})));
+  bar.append(leg, btns); wrap.append(canvas, bar);
+  setFns(cfg.fns || [], cfg);
+  return {wrap, setFns, draw};
+}
+
+/* ---------- graphs inside chat replies ---------- */
+function hydrateGraphs(root){
+  const cache = root._g || (root._g = new Map());
+  root.querySelectorAll('.graph-slot').forEach(slot => {
+    let raw = ''; try { raw = decodeURIComponent(slot.dataset.src || ''); } catch {}
+    const key = slot.dataset.i + '|' + raw;
+    let g = cache.get(key);
+    if(!g){ g = makeGraph(parseGraphBlock(raw), {compact:true}); cache.set(key, g); }
+    slot.replaceWith(g.wrap);
+    requestAnimationFrame(() => g.draw());
+  });
+}
+function show(bubble, text){ bubble.innerHTML = render(text); hydrateGraphs(bubble); }
+
+/* ---------- graph dialog ---------- */
+const gdlg = $('#gdlg'), grows = $('#grows'); let gGraph = null, gTimer = 0;
+const gRows = () => [...grows.querySelectorAll('input')].map(i => i.value.trim());
+function gRecolor(){ const pal = palette(); [...grows.children].forEach((r, i) => { r.querySelector('i').style.background = pal[i % pal.length]; }); $('#gadd').disabled = grows.children.length >= 4; }
+function gUpdate(){ clearTimeout(gTimer); gTimer = setTimeout(() => gGraph.setFns(gRows()), 120); }
+function addRow(val = ''){
+  if(grows.children.length >= 4) return;
+  const r = el('frow'), dot = document.createElement('i'), inp = document.createElement('input');
+  inp.type = 'text'; inp.value = val; inp.placeholder = 'e.g.  x^2 - 4   or   sin(x)'; inp.autocomplete = 'off'; inp.spellcheck = false;
+  inp.setAttribute('aria-label', 'Function of x');
+  inp.addEventListener('input', gUpdate);
+  inp.addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); clearTimeout(gTimer); gGraph.setFns(gRows()); } });
+  const rm = document.createElement('button'); rm.type = 'button'; rm.className = 'ghost'; rm.textContent = '×'; rm.setAttribute('aria-label', 'Remove function');
+  rm.onclick = () => { if(grows.children.length === 1){ inp.value = ''; inp.focus(); } else r.remove(); gRecolor(); gUpdate(); };
+  r.append(dot, inp, rm); grows.appendChild(r); gRecolor();
+}
+function openGraph(cfg){
+  if(!gGraph){ gGraph = makeGraph({}, {}); $('#gmount').appendChild(gGraph.wrap); }
+  if(cfg){ grows.innerHTML = ''; (cfg.fns.length ? cfg.fns : ['']).slice(0,4).forEach(f => addRow(f)); }
+  else if(!grows.children.length) addRow('x^2 - 4');
+  if(!gdlg.open) gdlg.showModal();
+  gGraph.setFns(gRows(), cfg ? {xr: cfg.xr, yr: cfg.yr} : {});
+  const first = grows.querySelector('input'); if(first) first.focus();
+}
+$('#graphBtn').onclick = () => openGraph();
+$('#gadd').onclick = () => { addRow(''); const ins = grows.querySelectorAll('input'); ins[ins.length-1].focus(); };
+$('#gclose').onclick = () => gdlg.close();
+$('#gask').onclick = () => {
+  const f = gRows().filter(Boolean); if(!f.length) return;
+  gdlg.close();
+  ask(`Here is my graph of ${f.map(s => 'y = ' + shortExpr(s)).join(' and ')}. Walk me through its key features: intercepts, turning points, domain and range, and how it behaves at the ends.`);
+};
+
+/* ---------- Groq call ---------- */
+function setBusy(v){
+  state.busy = v; sendBtn.textContent = v ? '■' : '➤'; sendBtn.setAttribute('aria-label', v ? 'Stop' : 'Send');
+  sendBtn.disabled = !v && !input.value.trim();
+}
+async function ask(text){
+  text = (text ?? input.value).trim();
+  if(!text || state.busy) return;
+  const key = getKey();
+  if(!key){ openSettings(); return; }
+  if(log.querySelector('.empty')) log.innerHTML = '';
+  input.value = ''; autosize();
+  addUser(text);
+  state.history.push({role:'user', content:text});
+  const bubble = addBot();
+  setBusy(true);
+  state.stopped = false; state.reader = null;
+  let full = '', raf = 0;
+  const paint = () => { raf = 0; show(bubble, full); scroll(); };
+  try {
+    let model = store.get('groq_model','');
+    if(!model){ await loadModels(key); model = store.get('groq_model',''); if(!model) throw new Error('No models are available for this key. Open Settings and check it.'); }
+    const res = await fetch(HOST + '/chat/completions', {
+      method:'POST',
+      headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},
+      body: JSON.stringify({
+        model,
+        stream:true, temperature:0.4, max_tokens:4000,
+        messages:[{role:'system', content:systemPrompt()}, ...state.history.slice(-20)]
+      })
+    });
+    if(!res.ok){
+      let msg = `Request failed (${res.status}).`;
+      try { const j = await res.json(); if(j.error?.message) msg = j.error.message; } catch {}
+      if(/does not exist|do not have access|decommission/i.test(msg)){
+        const bad = model, list = await loadModels(key), next = list.find(x => x !== bad);
+        if(next){ store.set('groq_model', next); msg = `"${bad}" isn't available for your account. Switched to "${next}". Send your question again.`; }
+        else msg = `"${bad}" isn't available for your account, and no other models were found. Check your Groq console.`;
+      }
+      if(res.status === 401) msg = 'Groq rejected your API key. Open Settings and check it.';
+      if(res.status === 429) msg = 'Rate limit reached. Wait a few seconds, then try again.';
+      throw new Error(msg);
+    }
+    const reader = res.body.getReader(), dec = new TextDecoder();
+    state.reader = reader;
+    let buf = '';
+    for(;;){
+      const {done, value} = await reader.read(); if(done || state.stopped) break;
+      buf += dec.decode(value, {stream:true});
+      const lines = buf.split('\n'); buf = lines.pop();
+      for(const ln of lines){
+        const l = ln.trim();
+        if(!l.startsWith('data:')) continue;
+        const d = l.slice(5).trim(); if(d === '[DONE]') continue;
+        try { full += JSON.parse(d).choices?.[0]?.delta?.content ?? ''; } catch {}
+      }
+      if(!raf) raf = requestAnimationFrame(paint);
+    }
+    paint();
+    if(state.stopped){
+      if(full){ state.history.push({role:'assistant', content:full}); }
+      else { bubble.closest('.msg').remove(); state.history.pop(); }
+      return;
+    }
+    if(!full) throw new Error('The model sent an empty reply. Try again.');
+    state.history.push({role:'assistant', content:full});
+    addTools(bubble, full);
+  } catch(e){
+    if(raf) cancelAnimationFrame(raf);
+    if(e.name === 'AbortError'){
+      if(full){ show(bubble, full); state.history.push({role:'assistant', content:full}); }
+      else { bubble.closest('.msg').remove(); state.history.pop(); }
+    } else {
+      bubble.className = 'bubble err';
+      bubble.textContent = e.message.includes('Failed to fetch') ? 'Could not reach Groq. Check your internet connection and try again.' : e.message;
+      state.history.pop();
+    }
+  } finally { setBusy(false); scroll(); input.focus(); }
+}
+
+/* ---------- model list ---------- */
+const SKIP = /whisper|tts|guard|embed|orpheus|compound|safeguard/i;
+const PREF = ['gpt-oss-120b','llama-3.3-70b','gpt-oss-20b','llama-3.1-8b','qwen','llama'];
+const rank = id => { const i = PREF.findIndex(p => id.includes(p)); return i < 0 ? 99 : i; };
+function fillModels(list, sel){
+  const m = $('#model'); m.innerHTML = '';
+  if(!list.length){ m.innerHTML = '<option value="">Save your key to load models</option>'; return; }
+  list.forEach(id => { const o = document.createElement('option'); o.value = id; o.textContent = id; m.appendChild(o); });
+  m.value = list.includes(sel) ? sel : list[0];
+}
+async function loadModels(key){
+  const st = $('#mstatus'); st.textContent = 'Loading models…';
+  try{
+    const r = await fetch(HOST + '/models', {headers:{Authorization:'Bearer '+key}});
+    if(!r.ok) throw new Error(r.status === 401 ? 'Groq rejected this key.' : 'Could not load models ('+r.status+').');
+    const j = await r.json();
+    const list = (j.data || []).filter(x => x.active !== false && !SKIP.test(x.id)).map(x => x.id)
+      .sort((a,b) => rank(a)-rank(b) || a.localeCompare(b));
+    store.set('groq_models', JSON.stringify(list));
+    const cur = store.get('groq_model','');
+    const pick = list.includes(cur) ? cur : (list[0] || '');
+    store.set('groq_model', pick);
+    fillModels(list, pick);
+    st.textContent = list.length + ' models available for your key.';
+    return list;
+  }catch(e){
+    st.textContent = /Failed|fetch/i.test(e.message) ? 'Could not reach Groq.' : e.message;
+    return [];
+  }
+}
+
+/* ---------- UI wiring ---------- */
+function autosize(){ input.style.height='auto'; input.style.height = Math.min(input.scrollHeight,180)+'px'; if(!state.busy) sendBtn.disabled = !input.value.trim(); }
+input.addEventListener('input', autosize);
+input.addEventListener('keydown', e => { if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); ask(); } });
+function stop(){ state.stopped = true; try{ state.reader && state.reader.cancel(); }catch{} }
+sendBtn.onclick = () => state.busy ? stop() : ask();
+
+function seg(id, key){
+  const box = $(id), saved = store.get('mt_'+key, state[key]);
+  const apply = v => { state[key] = v; box.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === v)); store.set('mt_'+key, v); };
+  box.onclick = e => { if(e.target.dataset.v) apply(e.target.dataset.v); };
+  apply(saved);
+}
+seg('#styleSeg','style'); seg('#levelSeg','level');
+
+function openSettings(){ $('#key').value = store.get('groq_key',''); let c=[]; try{ c = JSON.parse(store.get('groq_models','[]')); }catch{} fillModels(c, store.get('groq_model','')); $('#mstatus').textContent=''; dlg.showModal(); $('#key').focus(); }
+$('#setBtn').onclick = openSettings;
+$('#cancel').onclick = () => dlg.close();
+$('#save').onclick = async () => { const k = $('#key').value.trim(); store.set('groq_key', k); const sel = $('#model').value; if(sel) store.set('groq_model', sel); if(k){ const l = await loadModels(k); if(!l.length) return; } dlg.close(); input.focus(); };
+$('#newBtn').onclick = () => { if(state.busy) stop(); state.history = []; log.innerHTML = ''; showEmpty(); };
+
+showEmpty(); autosize();
+if(MANAGED) $('#setBtn').hidden = true;
+else if(!getKey()) setTimeout(openSettings, 400);
+</script>
+</body>
+</html>
